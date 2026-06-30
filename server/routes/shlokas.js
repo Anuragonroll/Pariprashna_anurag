@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { MongoClient } = require('mongodb');
-const { BOOK_ALIASES } = require('../utils/shlokaRef');
+const { BOOK_ALIASES, getAudioUrl } = require('../utils/shlokaRef');
 
 let client;
 let db;
@@ -68,7 +68,8 @@ function shapeVerse(v, alias) {
     translation: v.translation || '',
     url: v.url || '',
     label,
-    alias: alias || ''
+    alias: alias || '',
+    audioUrl: getAudioUrl(v.book, v.chapter, v.verse)
   };
 }
 

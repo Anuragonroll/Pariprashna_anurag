@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { FiSearch, FiBookOpen, FiCheckCircle, FiClock, FiChevronRight, FiExternalLink, FiX } from 'react-icons/fi';
+import { FiSearch, FiBookOpen, FiCheckCircle, FiClock, FiChevronRight, FiExternalLink, FiX, FiPlay, FiPause } from 'react-icons/fi';
 
 const BOOKS_META = [
   {
@@ -110,12 +110,54 @@ function normalizeShlokaRef(input) {
 }
 
 const ShlokaPreview = ({ shloka, onClose }) => {
+  const [playing, setPlaying] = useState(false);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const audioRef = useRef(null);
+
   if (!shloka) return null;
+
+  const togglePlay = () => {
+    if (!shloka.audioUrl) return;
+    if (!audioRef.current) {
+      audioRef.current = new Audio(shloka.audioUrl);
+      audioRef.current.onended = () => { setPlaying(false); setAudioLoading(false); };
+      audioRef.current.onpause = () => setPlaying(false);
+      audioRef.current.onplay = () => setPlaying(true);
+      audioRef.current.onwaiting = () => setAudioLoading(true);
+      audioRef.current.oncanplay = () => setAudioLoading(false);
+      audioRef.current.onerror = () => { setPlaying(false); setAudioLoading(false); };
+    }
+    if (audioRef.current.paused) {
+      audioRef.current.play().catch(() => { setPlaying(false); setAudioLoading(false); });
+    } else {
+      audioRef.current.pause();
+    }
+  };
+
   return (
     <div className="bg-white rounded-xl border-2 border-orange-300 shadow-lg mb-8 overflow-hidden transition-all duration-200">
       {/* Header bar */}
       <div className="bg-orange-600 text-white px-5 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
+          {shloka.audioUrl && (
+            <button
+              onClick={togglePlay}
+              disabled={audioLoading}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-orange-500 hover:bg-orange-400 active:bg-orange-300 text-white transition-all duration-200 cursor-pointer shadow-sm"
+              title={playing ? 'Pause recitation' : 'Play Sanskrit recitation'}
+            >
+              {audioLoading ? (
+                <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+              ) : playing ? (
+                <FiPause size={16} />
+              ) : (
+                <FiPlay size={16} className="ml-0.5" />
+              )}
+            </button>
+          )}
           <FiBookOpen className="text-orange-200" />
           <span className="font-semibold">{shloka.label}</span>
         </div>

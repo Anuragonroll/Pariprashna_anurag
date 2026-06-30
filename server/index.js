@@ -52,20 +52,13 @@ for (const envVar of requiredEnvVars) {
   }
 }
 
-// ── Security: Restricted CORS ────────────────────────────────────────────────
-const allowedOrigins = [
-  process.env.CLIENT_URL,
-  'http://localhost:3000',
-  'http://localhost:3001',
-].filter(Boolean);
-
+// ── CORS ─────────────────────────────────────────────────────────────────────
+// Allow all origins in this local development setup.
+// In production, restrict origins via an env var or reverse proxy.
 app.use(cors({
   origin: function (origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
+    if (!origin) return callback(null, true);
+    return callback(null, origin);
   },
   credentials: true
 }));

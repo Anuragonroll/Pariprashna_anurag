@@ -32,6 +32,7 @@ const Navbar = () => {
         <div className="flex items-center justify-between h-16">
           <Link to="/" className="flex items-center space-x-2" onClick={close}>
             <span className="text-2xl font-bold">🕉️ Pariprashna</span>
+            <span className="hidden sm:block text-[11px] font-light text-orange-200 ml-1 pt-1">www.pariprashna.com</span>
           </Link>
 
           <div className="hidden md:flex items-center space-x-6">

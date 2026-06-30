@@ -102,16 +102,50 @@ const InlineMarkdown = ({ content }) => {
 };
 
 /**
+ * DisclaimerBanner — renders the AI disclaimer in a prominent styled box
+ */
+const DisclaimerBanner = ({ content }) => {
+  return (
+    <div className="mt-6 p-4 bg-orange-50 border-2 border-orange-300 rounded-lg shadow-sm">
+      <div className="text-sm text-orange-900 leading-relaxed">
+        <ReactMarkdown
+          components={{
+            p: ({ children }) => <p className="m-0">{children}</p>,
+            strong: ({ children }) => <strong className="font-bold text-orange-950">{children}</strong>,
+          }}
+        >
+          {content}
+        </ReactMarkdown>
+      </div>
+    </div>
+  );
+};
+
+/**
  * AnswerBodyWithShlokas
  *
  * Renders answer/rich text content, replacing @-shloka references with
  * clickable expandable ShlokaTag components while preserving markdown
  * formatting in the surrounding text.
+ * Also detects [AI_DISCLAIMER] markers and renders them in a styled box.
  */
 const AnswerBodyWithShlokas = ({ content, shlokaReferences, stripCodeBlocks }) => {
+  // Check for disclaimer marker and split content
+  let mainContent = content;
+  let disclaimerContent = null;
+
+  if (content && content.includes('[AI_DISCLAIMER]')) {
+    const parts = content.split('[AI_DISCLAIMER]');
+    const innerParts = parts[1]?.split('[/AI_DISCLAIMER]');
+    if (innerParts && innerParts.length >= 1) {
+      disclaimerContent = innerParts[0].trim();
+      mainContent = parts[0]?.trim() || '';
+    }
+  }
+
   const segments = useMemo(
-    () => splitContent(content, shlokaReferences),
-    [content, shlokaReferences]
+    () => splitContent(mainContent, shlokaReferences),
+    [mainContent, shlokaReferences]
   );
 
   return (
@@ -127,6 +161,7 @@ const AnswerBodyWithShlokas = ({ content, shlokaReferences, stripCodeBlocks }) =
         if (!seg.shloka) return <span key={i} className="text-orange-700 font-medium">{seg.raw}</span>;
         return <ShlokaTag key={i} shloka={seg.shloka} />;
       })}
+      {disclaimerContent && <DisclaimerBanner content={disclaimerContent} />}
     </div>
   );
 };

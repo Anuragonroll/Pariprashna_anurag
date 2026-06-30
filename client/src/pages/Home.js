@@ -66,9 +66,10 @@ const Home = () => {
         <div className="relative px-8 md:px-12 py-10 md:py-14">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="flex items-center gap-2 mb-3">
+              <div className="flex items-center gap-x-2 gap-y-1 mb-3 flex-wrap">
                 <span className="text-3xl">🕉️</span>
                 <span className="text-4xl font-bold">Pariprashna</span>
+                <span className="text-sm font-light text-orange-200 mt-2 block sm:inline">www.pariprashna.com</span>
               </div>
               <p className="text-xl md:text-2xl font-light text-orange-100 leading-relaxed mb-4">
                 A community for authentic answers on Hinduism, Sanātana Dharma, and Vedic wisdom — rooted in scriptures and verified by scholars.

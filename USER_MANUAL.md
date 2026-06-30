@@ -1,8 +1,8 @@
-# Pariprashna · परिप्रश्न - User Manual
+# Hindu QnA - User Manual
 
 ## Welcome
 
-**Pariprashna** (परिप्रश्न, *pari = around / comprehensive, prashna = question*) is a community-driven Q&A platform for authentic answers about Hinduism, Sanatan Dharma, and related topics. It features AI-generated answers verified by certified gurus and scholars.
+Hindu QnA is a community-driven Q&A platform for authentic answers about Hinduism, Sanatan Dharma, and related topics. It features AI-generated answers verified by certified gurus and scholars.
 
 ---
 
@@ -308,7 +308,6 @@ The comment gains the badge inline, and the comment author gets +2 reputation. T
 | AI Chat | /chat |
 | Bounties | /bounties |
 | Guru Portal | /guru |
-| Our Gurus | /gurus |
 | Admin Panel | /admin |
 | Login | /login |
 | Sign Up | /register |

@@ -28,7 +28,7 @@ const Login = () => {
     setLoading(false);
   };
 
-  const API_BASE = process.env.REACT_APP_API_URL?.replace('/api', '') || 'http://localhost:5001';
+  const API_BASE = process.env.REACT_APP_API_URL?.replace('/api', '') || '';
 
   const handleGoogleLogin = () => {
     window.location.href = `${API_BASE}/api/auth/google`;

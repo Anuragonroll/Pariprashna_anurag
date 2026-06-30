@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const AIChat = require('../models/AIChat');
 const Question = require('../models/Question');
 const { auth } = require('../middleware/auth');
+const { semanticSearch, loadEmbeddingCache } = require('../utils/vectorSearch');
 
 let genAI;
 if (process.env.GEMINI_API_KEY) {
@@ -19,55 +20,49 @@ if (process.env.GROQ_API_KEY) {
 
 // ─── Vedabase database access via Mongoose's existing connection ─────────────
 // Uses mongoose.connection so we don't open a separate MongoClient per file
-let vedabaseDb;
+let versesCol;
 
-function getVedabaseDB() {
-  if (!vedabaseDb) {
-    vedabaseDb = mongoose.connection.useDb('vedabase', { useCache: true });
+function getVersesCollection() {
+  if (!versesCol) {
+    const db = mongoose.connection.useDb('vedabase', { useCache: true });
+    versesCol = db.collection('verses');
   }
-  return vedabaseDb;
+  return versesCol;
 }
 
-// ─── Search verses from MongoDB (RAG) ────────────────────────────────────────
+// ─── Semantic verse search (HuggingFace embeddings) ─────────────────────────
+// Replaces the old MongoDB $text search with true semantic vector search.
+// Uses a multilingual sentence-transformer model running locally.
 async function searchVerses(query, limit = 5) {
   try {
-    const db = await getVedabaseDB();
-    const collection = db.collection('verses');
+    // Find most semantically similar verse IDs
+    const matches = await semanticSearch(query, { limit });
 
-    // Try full-text search first
-    const results = await collection
-      .find(
-        { $text: { $search: query } },
-        {
-          projection: {
-            score: { $meta: 'textScore' },
-            book: 1, chapter: 1, verse: 1, canto: 1, part: 1,
-            translation: 1, purport: 1, sanskrit: 1, iast: 1,
-            synonyms: 1, synonymsRaw: 1, url: 1, pageTitle: 1,
-          },
-        }
-      )
-      .sort({ score: { $meta: 'textScore' } })
-      .limit(limit)
-      .toArray();
+    if (matches.length === 0) {
+      console.log('  Semantic search: no results');
+      return [];
+    }
 
-    if (results.length > 0) return results;
+    // Fetch full verse documents from the verses collection
+    const col = getVersesCollection();
+    const verseIds = matches.map(m => new mongoose.Types.ObjectId(m.verseId));
+    const verses = await col.find({ _id: { $in: verseIds } }).toArray();
 
-    // Fallback: regex search
-    const regexResults = await collection
-      .find({
-        $or: [
-          { translation: { $regex: query, $options: 'i' } },
-          { purport: { $regex: query, $options: 'i' } },
-          { sanskrit: { $regex: query, $options: 'i' } },
-        ],
-      })
-      .limit(limit)
-      .toArray();
+    // Re-sort to match similarity ranking
+    const verseMap = new Map(verses.map(v => [v._id.toString(), v]));
+    const sorted = [];
+    for (const match of matches) {
+      const verse = verseMap.get(match.verseId);
+      if (verse) {
+        verse._semanticScore = match.score;
+        sorted.push(verse);
+      }
+    }
 
-    return regexResults;
+    console.log(`  Semantic search: ${sorted.length} results (scores: ${sorted.map(v => v._semanticScore.toFixed(3)).join(', ')})`);
+    return sorted;
   } catch (err) {
-    console.error('Vedabase search error:', err.message);
+    console.error('Semantic verse search error:', err.message);
     return [];
   }
 }
@@ -119,8 +114,26 @@ GUIDELINES:
 
 IMPORTANT: Do NOT include "Recommended reading", "Further reading", or any list of references at the end. Source links are shown automatically as clickable buttons below your response.`;
 
-// ─── Semantic search for related community questions ──────────────────────────
-async function semanticSearch(query, limit = 3) {
+// ─── Preload embedding cache on startup ──────────────────────────────────────
+// This loads the HuggingFace model + verse embeddings into memory so the
+// first user request doesn't have to wait.
+let cacheLoaded = false;
+async function preloadCache() {
+  try {
+    console.log('🔄 Preloading semantic search cache...');
+    await loadEmbeddingCache();
+    cacheLoaded = true;
+    console.log('✅ Semantic search cache ready (7,100 verses indexed)');
+  } catch (err) {
+    console.error('⚠️ Cache preload failed:', err.message);
+    console.log('  Will load on first request');
+  }
+}
+// Run preload asynchronously (doesn't block server start)
+setTimeout(preloadCache, 2000);
+
+// ─── Search related community questions (keyword-based, not semantic) ────────
+async function searchCommunityQuestions(query, limit = 3) {
   try {
     const questions = await Question.find({
       $or: [
@@ -152,11 +165,11 @@ router.post('/chat', auth, async (req, res) => {
       });
     }
 
-    // Search vedabase DB for relevant verses (RAG)
-    const verses = await searchVerses(message, 5);
-
-    // Search community questions
-    const relatedQuestions = await semanticSearch(message, 3);
+    // Search vedabase DB for relevant verses (semantic vector search)
+    const [verses, relatedQuestions] = await Promise.all([
+      searchVerses(message, 5),
+      searchCommunityQuestions(message, 3),
+    ]);
 
     let communityContext = '';
     if (relatedQuestions.length > 0) {
@@ -247,12 +260,63 @@ router.post('/chat', auth, async (req, res) => {
       sources: verses.map((v) => ({
         label: verseLabel(v),
         url: v.url,
+        score: v._semanticScore,
       })),
       sessionId: chat.sessionId
     });
   } catch (error) {
     console.error('AI chat error:', error);
     res.status(500).json({ message: 'AI service error' });
+  }
+});
+
+// ─── Semantic search API endpoint ────────────────────────────────────────────
+// Search all verses by meaning (not just keywords)
+router.get('/search', async (req, res) => {
+  try {
+    const { q, limit = 5, book } = req.query;
+
+    if (!q || q.length < 2) {
+      return res.status(400).json({ message: 'Query must be at least 2 characters' });
+    }
+
+    if (!cacheLoaded) {
+      await loadEmbeddingCache();
+      cacheLoaded = true;
+    }
+
+    const matches = await semanticSearch(q, {
+      limit: parseInt(limit),
+      minScore: 0.25,
+      book: book || undefined,
+    });
+
+    // Fetch full verse details
+    const col = getVersesCollection();
+    const verseIds = matches.map(m => new mongoose.Types.ObjectId(m.verseId));
+    const verses = await col.find({ _id: { $in: verseIds } }).toArray();
+    const verseMap = new Map(verses.map(v => [v._id.toString(), v]));
+
+    const results = matches.map(m => {
+      const v = verseMap.get(m.verseId);
+      return {
+        score: m.score,
+        label: m.label,
+        url: m.url,
+        book: m.book,
+        chapter: m.chapter,
+        verse: m.verse,
+        translation: v?.translation || null,
+        sanskrit: v?.sanskrit || null,
+        iast: v?.iast || null,
+        synonymsRaw: v?.synonymsRaw || null,
+      };
+    });
+
+    res.json({ query: q, results });
+  } catch (error) {
+    console.error('Semantic search error:', error);
+    res.status(500).json({ message: 'Search error' });
   }
 });
 

@@ -90,6 +90,20 @@ answerSchema.virtual('voteScore').get(function() {
   return (this.upvotes?.length || 0) - (this.downvotes?.length || 0);
 });
 
-answerSchema.set('toJSON', { virtuals: true });
+answerSchema.set('toJSON', {
+  virtuals: true,
+  transform: (doc, ret) => {
+    // Dynamically inject audioUrl into shloka references
+    if (ret.shlokaReferences && Array.isArray(ret.shlokaReferences)) {
+      ret.shlokaReferences = ret.shlokaReferences.map(ref => ({
+        ...ref,
+        audioUrl: ref.book === 'bg' && ref.chapter != null && ref.verse != null
+          ? `https://cdn.jsdelivr.net/gh/nikhilsi/gitavani@main/android/GitaVani/app/src/main/assets/audio/BG${ref.chapter}.${ref.verse}.mp3`
+          : null
+      }));
+    }
+    return ret;
+  }
+});
 
 module.exports = mongoose.model('Answer', answerSchema);

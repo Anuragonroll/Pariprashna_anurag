@@ -3,6 +3,24 @@ const { MongoClient } = require('mongodb');
 let vedabaseClient;
 let vedabaseDb;
 
+/**
+ * Get the audio URL for a verse.
+ * Currently supports Bhagavad Gita (BG) from the Gitavani project audio collection.
+ * Pattern: https://raw.githubusercontent.com/nikhilsi/gitavani/main/android/GitaVani/app/src/main/assets/audio/BG{chapter}.{verse}.mp3
+ */
+const AUDIO_BASE_URL = 'https://cdn.jsdelivr.net/gh/nikhilsi/gitavani@main/android/GitaVani/app/src/main/assets/audio';
+
+function getAudioUrl(book, chapter, verse) {
+  if (!book || chapter == null || verse == null) return null;
+  
+  // Only BG (Bhagavad Gita) has audio available currently
+  if (book === 'bg') {
+    return `${AUDIO_BASE_URL}/BG${chapter}.${verse}.mp3`;
+  }
+  
+  return null;
+}
+
 async function getVedabaseDB() {
   if (!vedabaseDb) {
     vedabaseClient = new MongoClient(process.env.MONGODB_URI);
@@ -128,7 +146,8 @@ async function lookupShloka(ref) {
       translation: verse.translation || '',
       purport: verse.purport || '',
       url: verse.url || '',
-      label: verseLabel(verse)
+      label: verseLabel(verse),
+      audioUrl: getAudioUrl(verse.book, verse.chapter, verse.verse)
     };
   } catch (err) {
     console.error('Shloka lookup error:', err.message);
@@ -167,5 +186,6 @@ module.exports = {
   lookupShloka,
   resolveShlokaReferences,
   verseLabel,
-  buildShlokaRegex
+  buildShlokaRegex,
+  getAudioUrl
 };

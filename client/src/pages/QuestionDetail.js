@@ -9,6 +9,7 @@ import UserBadge from '../components/UserBadge';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { FiArrowUp, FiArrowDown, FiCheck, FiBookmark, FiTrash2, FiInfo } from 'react-icons/fi';
+import ShareButton from '../components/ShareButton';
 import toast from 'react-hot-toast';
 
 const QuestionDetail = () => {
@@ -170,6 +171,11 @@ const QuestionDetail = () => {
             >
               <FiBookmark size={20} fill={favorited ? 'currentColor' : 'none'} />
             </button>
+            <ShareButton
+              title={question.title}
+              className="mt-2"
+              size={20}
+            />
           </div>
           <div className="flex-1">
             <h1 className="text-2xl font-bold mb-4">{question.title}</h1>
@@ -283,7 +289,14 @@ const QuestionDetail = () => {
                     </button>
                   )}
                 </div>
-                <span>by <span className="font-medium text-orange-600">{answer.author?.name}</span><UserBadge author={answer.author} max={2} /> · {new Date(answer.createdAt).toLocaleDateString()}</span>
+                <div className="flex items-center gap-3">
+                  <ShareButton
+                    title={`Answer by ${answer.author?.name || 'Unknown'} — ${question.title}`}
+                    size={16}
+                    className="text-gray-400 hover:text-orange-600"
+                  />
+                  <span>by <span className="font-medium text-orange-600">{answer.author?.name}</span><UserBadge author={answer.author} max={2} /> · {new Date(answer.createdAt).toLocaleDateString()}</span>
+                </div>
               </div>
             </div>
           </div>

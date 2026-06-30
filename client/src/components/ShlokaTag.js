@@ -1,22 +1,97 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 
 const ShlokaTag = ({ shloka }) => {
   const [expanded, setExpanded] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const audioRef = useRef(null);
+  const audioUrl = shloka?.audioUrl;
+
+  // Reset audio when shloka changes (must be before early return)
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = '';
+        audioRef.current = null;
+      }
+    };
+  }, [audioUrl]);
 
   if (!shloka) return null;
 
   const toggle = () => setExpanded(prev => !prev);
 
+  const togglePlay = (e) => {
+    e.stopPropagation();
+    if (!shloka.audioUrl) return;
+
+    if (!audioRef.current) {
+      audioRef.current = new Audio(shloka.audioUrl);
+      audioRef.current.onended = () => {
+        setPlaying(false);
+        setLoading(false);
+      };
+      audioRef.current.onpause = () => setPlaying(false);
+      audioRef.current.onplay = () => setPlaying(true);
+      audioRef.current.onwaiting = () => setLoading(true);
+      audioRef.current.oncanplay = () => setLoading(false);
+      audioRef.current.onerror = () => {
+        setPlaying(false);
+        setLoading(false);
+      };
+    }
+
+    if (audioRef.current.paused) {
+      audioRef.current.play().catch(() => {
+        setPlaying(false);
+        setLoading(false);
+      });
+    } else {
+      audioRef.current.pause();
+    }
+  };
+
   return (
     <span className="inline-flex flex-col align-middle mx-0.5">
       {/* Clickable header bar */}
-      <button
-        onClick={toggle}
-        className="inline-flex items-center px-3 py-1 bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white text-xs font-medium rounded-lg transition-all duration-150 cursor-pointer shadow-sm whitespace-nowrap select-none"
-        title={expanded ? 'Click to collapse' : 'Click to expand'}
-      >
-        {shloka.label}
-      </button>
+      <span className="inline-flex items-center">
+        {shloka.audioUrl && (
+          <button
+            onClick={togglePlay}
+            disabled={loading}
+            className="inline-flex items-center justify-center w-7 h-7 bg-orange-700 hover:bg-orange-800 active:bg-orange-900 text-white rounded-l-lg transition-all duration-150 cursor-pointer shadow-sm flex-shrink-0"
+            title={playing ? 'Pause recitation' : 'Play Sanskrit recitation'}
+          >
+            {loading ? (
+              <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+            ) : playing ? (
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+            ) : (
+              <svg className="h-3.5 w-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            )}
+          </button>
+        )}
+        <button
+          onClick={toggle}
+          className={`inline-flex items-center px-3 py-1 text-white text-xs font-medium transition-all duration-150 cursor-pointer select-none shadow-sm ${
+            shloka.audioUrl
+              ? 'bg-orange-600 hover:bg-orange-700 active:bg-orange-800 rounded-r-lg'
+              : 'bg-orange-600 hover:bg-orange-700 active:bg-orange-800 rounded-lg'
+          }`}
+          title={expanded ? 'Click to collapse' : 'Click to expand'}
+        >
+          {shloka.label}
+        </button>
+      </span>
 
       {/* Shloka content (expanded by default) */}
       {expanded && (
