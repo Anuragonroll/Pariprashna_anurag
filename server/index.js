@@ -122,6 +122,8 @@ app.use('/api/reviews', require('./routes/reviews'));
 app.use('/api/bounties', require('./routes/bounties'));
 app.use('/api/shlokas', require('./routes/shlokas'));
 app.use('/api/home', require('./routes/home'));
+app.use('/api/debates', require('./routes/debates'));
+app.use('/api/notifications', require('./routes/notifications'));
 
 // ── Health check (includes DB status) ─────────────────────────────────────────
 app.get('/api/health', (req, res) => {

@@ -95,7 +95,7 @@ const GuruPortal = () => {
               <li>Verify answers as a guru from the &quot;Pending Verification&quot; tab below.</li>
               <li>On any question, you can <strong>add or remove tags</strong> and <strong>delete the question</strong> if it breaks etiquette.</li>
               <li>On any comment, hover to <strong>badge it</strong> as Insightful / Helpful / Scriptural / Clarification / Verified.</li>
-              <li>When you post an answer, type <code className="bg-white px-1 rounded">@BG 7.8</code> (or <code className="bg-white px-1 rounded">@SB 1.2.3</code>) to auto-attach the shloka from vedabase.io.</li>
+              <li>When you post an answer, type <code className="bg-white px-1 rounded">@BG 7.8</code>, <code className="bg-white px-1 rounded">@SB 1.2.3</code>, or <code className="bg-white px-1 rounded">@CC adi 1.1</code> to auto-attach the shloka from vedabase.io.</li>
             </ul>
           </div>
         </div>

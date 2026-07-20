@@ -132,8 +132,9 @@ db.verses.aggregate([
  * Caitanya-caritamrta         ~11,555     ~1.5 GB
  * Isopanishad                 18          ~2 MB
  * Nectar of Instruction       11          ~1 MB
+ * Nectar of Devotion          51          ~6 MB (prose chapters)
  * ─────────────────────────────────────────────
- * TOTAL                       ~30,284     ~4 GB
+ * TOTAL                       ~30,335     ~4 GB
  *
  * MongoDB Atlas M10 ($57/mo) handles this comfortably.
  * For free tier (M0 = 512 MB), scrape BG + ISO + NOI first.

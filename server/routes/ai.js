@@ -71,9 +71,10 @@ async function searchVerses(query, limit = 5) {
 function verseLabel(v) {
   if (v.book === 'bg') return `Bhagavad Gita ${v.chapter}.${v.verse}`;
   if (v.book === 'sb') return `Srimad Bhagavatam ${v.canto}.${v.chapter}.${v.verse}`;
-  if (v.book === 'cc') return `Caitanya-caritamrta ${v.part} ${v.chapter}.${v.verse}`;
+  if (v.book === 'cc') return `Caitanya-caritamrta ${v.part ? v.part.charAt(0).toUpperCase() + v.part.slice(1) : ''} ${v.chapter}.${v.verse}`;
   if (v.book === 'iso') return `Sri Isopanishad Mantra ${v.mantra || v.verse}`;
   if (v.book === 'noi') return `Nectar of Instruction ${v.verse}`;
+  if (v.book === 'nod') return `Nectar of Devotion Chapter ${v.chapter}`;
   return v.pageTitle || v.url;
 }
 
@@ -101,7 +102,7 @@ function buildVerseContext(verses) {
 }
 
 // ─── System prompt ───────────────────────────────────────────────────────────
-const systemPrompt = `You are a knowledgeable and compassionate Hindu scripture guide, drawing from the complete teachings available on vedabase.io — including the Bhagavad Gita, Srimad Bhagavatam, Caitanya-caritamrta, Isopanishad, Nectar of Instruction, and other Vedic texts.
+const systemPrompt = `You are a knowledgeable and compassionate Hindu scripture guide, drawing from the complete teachings available on vedabase.io — including the Bhagavad Gita, Srimad Bhagavatam, Caitanya-caritamrta, Isopanishad, Nectar of Instruction, The Nectar of Devotion, and other Vedic texts.
 
 GUIDELINES:
 - Ground every answer in the scripture context provided to you

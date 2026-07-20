@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { FiBook, FiLoader } from 'react-icons/fi';
 
-const ALIAS_PATTERN = /@(BG|SB|CC|ISO|NOI|BHAGAVADGITA|GITA|BHAGAVATAM|BHAGAVATAPURANA|CAITANYA|CARITAMRTA|ISOPANISHAD|NECTAR)(?:[\s.][^\s@]*)?$/i;
+const ALIAS_PATTERN = /@(BG|SB|CC|ISO|NOI|NOD|BHAGAVADGITA|GITA|BHAGAVATAM|BHAGAVATAPURANA|CAITANYA|CARITAMRTA|ISOPANISHAD|NECTAR|NECTAROFDEVOTION)(?:[\s.][^\s@]*)?$/i;
 
 const ALIAS_TO_BOOK = {
   BG: { book: 'bg', parts: 2 },
@@ -16,12 +16,14 @@ const ALIAS_TO_BOOK = {
   ISO: { book: 'iso', parts: 1 },
   ISOPANISHAD: { book: 'iso', parts: 1 },
   NOI: { book: 'noi', parts: 1 },
-  NECTAR: { book: 'noi', parts: 1 }
+  NECTAR: { book: 'noi', parts: 1 },
+  NOD: { book: 'nod', parts: 1 },
+  NECTAROFDEVOTION: { book: 'nod', parts: 1 }
 };
 
 function detectTrigger(text, caret) {
   const before = text.slice(0, caret);
-  const m = before.match(/(^|[\s\n])@(BG|SB|CC|ISO|NOI|BHAGAVADGITA|GITA|BHAGAVATAM|BHAGAVATAPURANA|CAITANYA|CARITAMRTA|ISOPANISHAD|NECTAR)([\s.][^\s@]*)?$/i);
+  const m = before.match(/(^|[\s\n])@(BG|SB|CC|ISO|NOI|NOD|BHAGAVADGITA|GITA|BHAGAVATAM|BHAGAVATAPURANA|CAITANYA|CARITAMRTA|ISOPANISHAD|NECTAR|NECTAROFDEVOTION)([\s.][^\s@]*)?$/i);
   if (!m) return null;
   const alias = m[2].toUpperCase();
   const after = (m[3] || '').trim();
@@ -88,7 +90,7 @@ const ShlokaAutocomplete = ({ value, onChange, placeholder, rows = 8, onPreviewC
       return;
     }
     // Find all complete @-references in the text
-    const refRegex = /@(BG|SB|CC|ISO|NOI)[\s.]+(\d+)[\s.]+(\d+)(?:[\s.]+(\d+))?/gi;
+    const refRegex = /@(BG|SB|CC|ISO|NOI|NOD)[\s.]+([A-Za-z0-9]+)(?:[\s.]+(\d+)(?:[\s.]+(\d+))?)?/gi;
     const found = [];
     let m;
     while ((m = refRegex.exec(text)) !== null) {
@@ -241,6 +243,7 @@ const ShlokaAutocomplete = ({ value, onChange, placeholder, rows = 8, onPreviewC
     else if (match.book === 'cc') refText = `@${alias} ${match.part || 'adi'} ${match.chapter}.${match.verse}`;
     else if (match.book === 'iso') refText = `@${alias} ${match.mantra || match.verse}`;
     else if (match.book === 'noi') refText = `@${alias} ${match.verse}`;
+    else if (match.book === 'nod') refText = `@${alias} ${match.chapter}`;
     else refText = `@${alias} ${match.chapter}.${match.verse}`;
     const inserted = `${refText} `;
     const newValue = before + inserted + after;

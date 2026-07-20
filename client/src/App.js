@@ -24,6 +24,9 @@ import ReviewQueues from './pages/ReviewQueues';
 import Bounties from './pages/Bounties';
 import AuthCallback from './pages/AuthCallback';
 import Scriptures from './pages/Scriptures';
+import Debates from './pages/Debates';
+import DebateDetail from './pages/DebateDetail';
+import CreateDebate from './pages/CreateDebate';
 
 function App() {
   return (
@@ -52,6 +55,9 @@ function App() {
                 <Route path="/chat" element={<AIChat />} />
                 <Route path="/reviews" element={<ReviewQueues />} />
                 <Route path="/scriptures" element={<Scriptures />} />
+                <Route path="/debates" element={<Debates />} />
+                <Route path="/debates/create" element={<CreateDebate />} />
+                <Route path="/debates/:id" element={<DebateDetail />} />
                 <Route path="/bounties" element={<Bounties />} />
               </Routes>
             </main>

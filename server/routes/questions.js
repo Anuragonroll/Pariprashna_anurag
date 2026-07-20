@@ -8,6 +8,7 @@ const Tag = require('../models/Tag');
 const User = require('../models/User');
 const { auth } = require('../middleware/auth');
 const { evaluateAndAward } = require('../utils/badges');
+const { semanticSearch } = require('../utils/vectorSearch');
 
 // ─── Vedabase database access via Mongoose's existing connection ─────────────
 let vedabaseDb;
@@ -19,43 +20,38 @@ function getVedabaseDB() {
   return vedabaseDb;
 }
 
-// ─── Search verses from MongoDB (RAG) ────────────────────────────────────────
+// ─── Semantic verse search using HuggingFace embeddings ──────────────────────
 async function searchVerses(query, limit = 5) {
   try {
-    const db = await getVedabaseDB();
+    // Use semantic vector search for meaningful retrieval
+    const matches = await semanticSearch(query, { limit });
+
+    if (matches.length === 0) {
+      console.log('  Semantic search: no results');
+      return [];
+    }
+
+    // Fetch full verse documents
+    const db = getVedabaseDB();
     const collection = db.collection('verses');
+    const verseIds = matches.map(m => new mongoose.Types.ObjectId(m.verseId));
+    const verses = await collection.find({ _id: { $in: verseIds } }).toArray();
 
-    const results = await collection
-      .find(
-        { $text: { $search: query } },
-        {
-          projection: {
-            score: { $meta: 'textScore' },
-            book: 1, chapter: 1, verse: 1, canto: 1, part: 1,
-            translation: 1, purport: 1, sanskrit: 1, iast: 1,
-            url: 1,
-          },
-        }
-      )
-      .sort({ score: { $meta: 'textScore' } })
-      .limit(limit)
-      .toArray();
+    // Re-sort to match similarity ranking
+    const verseMap = new Map(verses.map(v => [v._id.toString(), v]));
+    const sorted = [];
+    for (const match of matches) {
+      const verse = verseMap.get(match.verseId);
+      if (verse) {
+        verse._semanticScore = match.score;
+        sorted.push(verse);
+      }
+    }
 
-    if (results.length > 0) return results;
-
-    const regexResults = await collection
-      .find({
-        $or: [
-          { translation: { $regex: query, $options: 'i' } },
-          { purport: { $regex: query, $options: 'i' } },
-        ],
-      })
-      .limit(limit)
-      .toArray();
-
-    return regexResults;
+    console.log(`  Semantic search: ${sorted.length} results (scores: ${sorted.map(v => v._semanticScore.toFixed(3)).join(', ')})`);
+    return sorted;
   } catch (err) {
-    console.error('Vedabase search error:', err.message);
+    console.error('Semantic verse search error:', err.message);
     return [];
   }
 }
@@ -64,9 +60,10 @@ async function searchVerses(query, limit = 5) {
 function verseLabel(v) {
   if (v.book === 'bg') return `Bhagavad Gita ${v.chapter}.${v.verse}`;
   if (v.book === 'sb') return `Srimad Bhagavatam ${v.canto}.${v.chapter}.${v.verse}`;
-  if (v.book === 'cc') return `Caitanya-caritamrta ${v.part} ${v.chapter}.${v.verse}`;
+  if (v.book === 'cc') return `Caitanya-caritamrta ${v.part ? v.part.charAt(0).toUpperCase() + v.part.slice(1) : ''} ${v.chapter}.${v.verse}`;
   if (v.book === 'iso') return `Sri Isopanishad Mantra ${v.mantra || v.verse}`;
   if (v.book === 'noi') return `Nectar of Instruction ${v.verse}`;
+  if (v.book === 'nod') return `Nectar of Devotion Chapter ${v.chapter}`;
   return v.pageTitle || v.url;
 }
 
@@ -74,7 +71,7 @@ function verseLabel(v) {
 function buildVerseContext(verses) {
   if (verses.length === 0) return '';
 
-  return '\n\n---\nRelevant scripture from vedabase.io:\n\n' +
+  return '\n\n---\nRelevant scripture from the Vedabase corpus:\n\n' +
     verses.map((v) => {
       const label = verseLabel(v);
       return [
@@ -82,8 +79,7 @@ function buildVerseContext(verses) {
         v.sanskrit ? `Sanskrit: ${v.sanskrit}` : '',
         v.iast ? `Transliteration: ${v.iast}` : '',
         v.translation ? `Translation: ${v.translation}` : '',
-        v.purport ? `Purport (excerpt): ${v.purport.slice(0, 600)}...` : '',
-        `Source: ${v.url}`,
+        v.purport ? `Purport (excerpt): ${v.purport.slice(0, 1000)}` : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -91,35 +87,56 @@ function buildVerseContext(verses) {
     .join('\n\n');
 }
 
-// AI answer generation function using MongoDB RAG
+// AI answer generation function using semantic RAG
+// ─── Find or create the AI system user ───────────────────────────────────────
+async function getSystemUserId() {
+  const SYSTEM_EMAIL = 'ai@pariprashna.local';
+  let user = await User.findOne({ email: SYSTEM_EMAIL });
+  if (!user) {
+    user = new User({
+      name: 'AI Assistant',
+      email: SYSTEM_EMAIL,
+      role: 'user',
+      password: require('crypto').randomBytes(32).toString('hex'),
+      isApproved: true
+    });
+    await user.save();
+    console.log('✅ Created AI system user:', user._id);
+  }
+  return user._id;
+}
+
 async function generateAIAnswer(questionId, title, body) {
   try {
     const query = title + ' ' + body;
-    const verses = await searchVerses(query, 5);
+    const verses = await searchVerses(query, 7);
     const verseContext = buildVerseContext(verses);
 
     const prompt = [
-      'You are a knowledgeable Hinduism expert and spiritual teacher writing a forum answer.',
+      'You are a knowledgeable Hinduism expert and spiritual teacher writing a thorough forum answer.',
       '',
-      'OUTPUT FORMAT (strict):',
-      '1. Plain flowing prose. No code blocks, no fenced blocks, no tables.',
-      '2. When citing a scripture verse, use ONE short inline form:  "As the Bhagavad Gita 2.47 states: \\"You have a right to perform your prescribed duty, but you are not entitled to the fruits of action.\\""',
-      '3. Include ONLY the English translation in quotes. Do NOT include the Devanagari Sanskrit, transliteration, synonyms, purport, or any vedabase.io URL.',
-      '4. Cite 1 to 3 verses total. Do not dump a list of sources.',
-      '5. Keep the answer focused and well under 400 words.',
-      '6. Do NOT end with "Sources:", "References:", "Recommended reading", "Further reading", or any such section.',
-      '7. Do NOT add URLs of any kind.',
+      'CRITICAL INSTRUCTIONS:',
+      '1. Write in clear, flowing prose. No code blocks or tables.',
+      '2. CRITICAL: You MUST complete EVERY sentence. Never leave a sentence hanging.',
+      '3. CRITICAL: Write a COMPLETE answer that fully addresses the question. Do not stop mid-thought.',
+      '4. Cite specific scripture verses inline by name and chapter-verse (e.g., "Bhagavad Gita 2.47 states…").',
+      '5. Include the English translation of each cited verse in quotes as part of your explanation.',
+      '6. Use the provided scripture references as your source material — cite the most relevant ones.',
+      '7. Explain the meaning of the verses in context of the question being asked.',
+      '8. Write a well-structured answer with an introduction, body paragraphs, and a conclusion.',
+      '9. Do NOT end with "Sources:", "References:", "Recommended reading", or similar sections.',
+      '10. Do NOT include raw URLs in your answer.',
       '',
       `Question: ${title}`,
       `Details: ${body}`,
       '',
-      'REFERENCE MATERIAL (use only the translation lines below; ignore Sanskrit / URL fields):',
-      verseContext || 'No specific verses found. Answer from your general knowledge of Hindu scripture.'
+      'REFERENCE MATERIAL from the Vedic scripture corpus (use these to ground your answer):',
+      verseContext || 'No specific verses found. Answer from your general knowledge of Hindu scripture, citing verses you recall.'
     ].join('\n');
 
     let aiMessage = '';
 
-    // Try Groq first
+    // Try Groq first — with generous token limit for complete answers
     if (process.env.GROQ_API_KEY) {
       try {
         const Groq = require('groq-sdk');
@@ -127,8 +144,8 @@ async function generateAIAnswer(questionId, title, body) {
         const completion = await groq.chat.completions.create({
           messages: [{ role: 'user', content: prompt }],
           model: 'llama-3.1-8b-instant',
-          max_tokens: 1200,
-          temperature: 0.7
+          max_tokens: 2000,
+          temperature: 0.6
         });
         aiMessage = completion.choices[0].message.content;
       } catch (e) {
@@ -151,37 +168,42 @@ async function generateAIAnswer(questionId, title, body) {
 
     if (!aiMessage) return;
 
-    // Post-process: scrub anything that violates the output format.
-    // 1. Remove fenced code blocks entirely (```...```)
+    // Gentle post-processing — preserve scripture references, only remove raw artifacts
+    // 1. Remove fenced code blocks (safety)
     aiMessage = aiMessage.replace(/```[\s\S]*?```/g, '');
-    // 2. Remove inline code with backticks (Devanagari, technical tokens)
-    aiMessage = aiMessage.replace(/`+[^`]*`+/g, '');
-    // 3. Remove any URLs
+    // 2. Remove raw URLs (but keep verse references like "Bhagavad Gita 2.47")
     aiMessage = aiMessage.replace(/https?:\/\/\S+/g, '');
-    // 4. Remove "vedabase.io" / "vedabase" mentions and surrounding path
-    aiMessage = aiMessage.replace(/vedabase\.io[^\s)"]*/gi, '');
-    // 5. Remove "Sanskrit:", "Transliteration:", "Synonyms:", "Purport:", "Source:" lines
-    aiMessage = aiMessage.replace(/(^|\n)\s*(Sanskrit|Transliteration|Synonyms|Purport|Source|URL|Reference|स्रोत|अनुवाद|IAST)[:：][^\n]*(\n|$)/gi, '\n');
-    // 6. Remove "Sources / References / Recommended reading / Further reading" trailing blocks
-    aiMessage = aiMessage.replace(/(?:^|\n)(?:Sources?|References?|Recommended reading|Further reading|To learn more|You can also read|For deeper|Please read the full purport|Related verses)[\s\S]*$/gim, '');
-    // 7. Drop bare "Translation" prefix when it appears at the start of a line
-    aiMessage = aiMessage.replace(/(^|\n)\s*Translation\s*[:：]?\s*/g, '$1');
-    // 8. Collapse extra blank lines
+    // 3. Remove "Sources / References / Recommended reading" trailing blocks (LLMs sometimes add these)
+    aiMessage = aiMessage.replace(/\n{2,}(?:Sources?|References?|Recommended reading|Further reading|To learn more|You can also read|For deeper|Related verses)[\s\S]*$/gim, '');
+    // 4. Collapse extra blank lines
     aiMessage = aiMessage.replace(/\n{3,}/g, '\n\n').trim();
-    // 9. Cap length to 1200 chars
-    if (aiMessage.length > 1200) aiMessage = aiMessage.slice(0, 1200).replace(/\s+\S*$/, '') + '…';
+    // 5. Verify the answer doesn't end mid-sentence — if it ends without proper punctuation,
+    //    the model was likely cut off. In that case, truncate to last complete sentence.
+    const lastChar = aiMessage.charAt(aiMessage.length - 1);
+    if (!['.', '!', '?', '"', ')', '】', '。'].includes(lastChar)) {
+      const lastSentenceEnd = Math.max(
+        aiMessage.lastIndexOf('. '),
+        aiMessage.lastIndexOf('! '),
+        aiMessage.lastIndexOf('? '),
+        aiMessage.lastIndexOf('。')
+      );
+      if (lastSentenceEnd > aiMessage.length * 0.5) {
+        aiMessage = aiMessage.slice(0, lastSentenceEnd + 1);
+      }
+    }
 
-    // Append the standard disclaimer (wrapped with marker for frontend styling)
+    // Append the standard disclaimer
     aiMessage +=
       '\n\n[AI_DISCLAIMER]\n' +
       '**⚠️ AI-GENERATED ANSWER:** This answer was generated by an AI assistant drawing on the scripture corpus at vedabase.io. ' +
       'It has not yet been reviewed or verified by a **Pariprashna expert** — you will be notified within **12 hours** once a scholar reviews it.\n' +
       '[/AI_DISCLAIMER]';
 
-    // Create AI answer
+    // Get system user ID and create AI answer
+    const systemUserId = await getSystemUserId();
     const aiAnswer = new Answer({
       body: aiMessage,
-      author: '6a1a933ab71040abda4679d1', // System/AI user
+      author: systemUserId,
       question: questionId,
       isAIGenerated: true,
       aiModel: 'groq-llama-3.1-8b',

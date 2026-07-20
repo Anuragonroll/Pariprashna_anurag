@@ -24,30 +24,18 @@ const auth = async (req, res, next) => {
   }
 };
 
-const guruAuth = async (req, res, next) => {
-  try {
-    await auth(req, res, () => {
-      if (!['guru', 'acharya', 'admin'].includes(req.user.role)) {
-        return res.status(403).json({ message: 'Access denied. Guru privileges required.' });
-      }
-      next();
-    });
-  } catch (error) {
-    res.status(403).json({ message: 'Access denied' });
+const guruAuth = [auth, (req, res, next) => {
+  if (!['guru', 'acharya', 'admin'].includes(req.user.role)) {
+    return res.status(403).json({ message: 'Access denied. Guru privileges required.' });
   }
-};
+  next();
+}];
 
-const adminAuth = async (req, res, next) => {
-  try {
-    await auth(req, res, () => {
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
-      }
-      next();
-    });
-  } catch (error) {
-    res.status(403).json({ message: 'Access denied' });
+const adminAuth = [auth, (req, res, next) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
   }
-};
+  next();
+}];
 
 module.exports = { auth, guruAuth, adminAuth };

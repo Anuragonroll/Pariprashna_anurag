@@ -29,9 +29,9 @@ const BOOKS_META = [
     tag: 'caitanya-caritamrta',
     aliases: ['CC', 'CAITANYA', 'CARITAMRTA'],
     expectedVerses: 11555,
-    refFormat: '@CC part.chapter.verse',
-    refExample: '@CC 1.1.1',
-    description: 'The biography of Śrī Caitanya Mahāprabhu, written by Śrīla Kṛṣṇadāsa Kavirāja Gosvāmī, detailing the golden avataras teachings and pastimes.',
+    refFormat: '@CC part chapter.verse',
+    refExample: '@CC adi 1.1',
+    description: 'The biography of Śrī Caitanya Mahāprabhu, written by Śrīla Kṛṣṇadāsa Kavirāja Gosvāmī, detailing the golden avataras teachings and pastimes. Composed in 3 parts: Ādi (early), Madhya (middle), and Antya (final).',
   },
   {
     id: 'iso',
@@ -52,6 +52,16 @@ const BOOKS_META = [
     refFormat: '@NOI verse',
     refExample: '@NOI 1',
     description: 'Śrīla Rūpa Gosvāmīs Upadeśāmṛta, eleven essential instructions for advancing in Kṛṣṇa consciousness.',
+  },
+  {
+    id: 'nod',
+    name: 'The Nectar of Devotion',
+    tag: 'nectar-of-devotion',
+    aliases: ['NOD', 'NECTAROFDEVOTION'],
+    expectedVerses: 51,
+    refFormat: '@NOD chapter',
+    refExample: '@NOD 1',
+    description: 'A summary study of Śrīla Rūpa Gosvāmī’s Bhakti-rasāmṛta-sindhu — the complete science of bhakti-yoga, covering 51 chapters on the theory and practice of devotional service.',
   },
   {
     id: 'mr',
@@ -94,6 +104,13 @@ function normalizeShlokaRef(input) {
   if (!trimmed) return null;
   // Already has @ prefix – use as-is
   if (/^@[A-Za-z]/.test(trimmed)) return trimmed;
+  // Match: alias + part name + numbers (CC adi 1.1, CC madhya 2.3)
+  const ccRef = trimmed.match(/^([A-Za-z]{1,20})[\s.]+(adi|madhya|antya)[\s.]+(\d+)(?:[\s.]+(\d+))?$/i);
+  if (ccRef) {
+    let ref = '@' + ccRef[1].toUpperCase() + ' ' + ccRef[2].toLowerCase() + ' ' + ccRef[3];
+    if (ccRef[4]) ref += '.' + ccRef[4];
+    return ref;
+  }
   // Match: alias + single number (ISO 1, NOI 1)
   const single = trimmed.match(/^([A-Za-z]{1,20})[\s.]+(\d+)$/);
   if (single) {
@@ -107,6 +124,102 @@ function normalizeShlokaRef(input) {
     return ref;
   }
   return null;
+}
+
+/**
+ * Clean up and format prose content (like NOD chapters).
+ * - Removes "Default ViewDual Language View" navigation markers
+ * - Formats chapter headings with line breaks and bold
+ * - Removes trailing "Introduction CHAPTER X" references
+ * - Formats numbered points with proper line breaks
+ * - Bolds scripture reference patterns
+ */
+function formatProseContent(text) {
+  if (!text) return '';
+
+  let result = text;
+
+  // 1. Strip navigation/settings markers
+  result = result.replace(/Default\s*View\s*Dual\s*Language\s*View/gi, '');
+  result = result.replace(/\s*Default\s*View\s*/gi, '');
+  result = result.replace(/\s*Dual\s*Language\s*View\s*/gi, '');
+
+  // 2. Strip trailing navigation artifacts FIRST (before heading formatting) so that
+  //    raw trailing patterns like "CHAPTER FIFTYConcluding Words" are cleaned up before
+  //    step 3 tries to bold them as headings.
+  //    Use [A-Z]+(?:-[A-Z]+)* to handle hyphenated numbers like "FORTY-TWO", "FIFTY-ONE".
+  //
+  //    Pattern A: "IntroductionCHAPTER X" or "Introduction CHAPTER X" at end
+  result = result.replace(/\s*Introduction\s*CHAPTER\s+[A-Z]+(?:-[A-Z]+)*\s*$/i, '');
+  //    Pattern B: Two chained chapter refs like "CHAPTER NINECHAPTER ELEVEN" or
+  //              "CHAPTER FORTY-ONECHAPTER FORTY-THREE" at end
+  result = result.replace(/\s*CHAPTER\s+[A-Z]+(?:-[A-Z]+)*\s*CHAPTER\s+[A-Z]+(?:-[A-Z]+)*\s*$/gi, '');
+  //    Pattern C: Standalone "CHAPTER X[optional text]" at end (catches edge cases
+  //              like ch51's trailing "CHAPTER FIFTYConcluding Words")
+  result = result.replace(/\s*CHAPTER\s+[A-Z]+(?:-[A-Z]+)*[A-Za-z\s]*$/gi, '');
+
+  // 3. Format chapter headings: "CHAPTER ONEText" → "\n\n**CHAPTER ONE**\n\n**Text**\n\n"
+  //    (bold heading, blank line, bold chapter name, blank line, then content)
+  //    Use [A-Z-]+?(?=[A-Z][a-z]) to match the chapter number relunctantly up to the
+  //    uppercase→lowercase boundary (handles hyphenated numbers like "FORTY-TWO",
+  //    "FIFTY-ONE" without eating into chapter names).
+  //    Use [\s\S]*? (match any char including Unicode) for chapter names that may
+  //    contain non-ASCII characters like "Śrī", "Kṛṣṇa", etc.
+  //    First pass: detect lowercase→uppercase boundary to split chapter name from content
+  result = result.replace(
+    /CHAPTER\s+([A-Z-]+?)(?=[A-Z][a-z])([A-Z][\s\S]*?)([a-z])([A-Z])/g,
+    '\n\n**CHAPTER $1**\n\n**$2$3**\n\n$4'
+  );
+  //    Fallback for chapter names at end of string (no following content)
+  result = result.replace(
+    /CHAPTER\s+([A-Z-]+?)(?=[A-Z][a-z])([A-Z][\s\S]+)$/g,
+    '\n\n**CHAPTER $1**\n\n**$2**'
+  );
+
+  // 4. Bold scripture references (e.g. "Śrīmad-Bhāgavatam 1.2.6", "Bhagavad Gita 2.47")
+  //    Just highlights them in orange — no extra line breaks
+  result = result.replace(
+    /((?:Śrīmad[- ]Bhāgavatam|Bhagavad[- ]gītā|Bhagavad Gita|Caitanya[- ]caritāmṛta|Śrī Īśopaniṣad|Nectar of Instruction|Nectar of Devotion|Śrīmad Bhāgavatam))(?:\s+(\d+(?:\.\d+)*))/gi,
+    '**$1 $2**'
+  );
+
+  // 5. Clean up extra whitespace only (no numbered-point formatting)
+  result = result.replace(/\n{4,}/g, '\n\n\n');
+  result = result.replace(/[ \t]+\n/g, '\n');
+
+  return result.trim();
+}
+
+/**
+ * Render text with **bold** markers as React elements with <strong> tags.
+ * Handles newlines as <br /> breaks.
+ */
+function renderFormattedText(text) {
+  if (!text) return null;
+
+  // Split on **bold** markers
+  const segments = text.split(/(\*\*[^*]+\*\*)/g);
+  
+  return segments.map((segment, idx) => {
+    // Check if this is a bold segment
+    if (segment.startsWith('**') && segment.endsWith('**')) {
+      return <strong key={idx} className="text-orange-800">{segment.slice(2, -2)}</strong>;
+    }
+    // Regular text - split by newlines and add <br />
+    const lines = segment.split('\n');
+    return lines.map((line, lineIdx) => {
+      if (lineIdx === 0 && idx === 0) {
+        // First line of the first segment - no leading br
+        return <span key={`${idx}-${lineIdx}`}>{line || ' '}</span>;
+      }
+      return (
+        <span key={`${idx}-${lineIdx}`}>
+          <br />
+          {line || ' '}
+        </span>
+      );
+    });
+  });
 }
 
 const ShlokaPreview = ({ shloka, onClose }) => {
@@ -195,11 +308,19 @@ const ShlokaPreview = ({ shloka, onClose }) => {
           </div>
         )}
 
-        {/* Translation */}
+        {/* Translation — use formatted prose for prose-style books (NOD, NOI, ISO) */}
         {shloka.translation && (
           <div>
-            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Translation</h4>
-            <p className="text-base text-gray-700 leading-relaxed">{shloka.translation}</p>
+            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+              {shloka.book === 'nod' ? 'Chapter Content' : shloka.book === 'noi' ? 'Text' : 'Translation'}
+            </h4>
+            {shloka.book === 'nod' || shloka.book === 'noi' || shloka.book === 'iso' ? (
+              <div className="text-base text-gray-800 leading-relaxed whitespace-pre-wrap">
+                {renderFormattedText(formatProseContent(shloka.translation))}
+              </div>
+            ) : (
+              <p className="text-base text-gray-700 leading-relaxed">{shloka.translation}</p>
+            )}
           </div>
         )}
 
@@ -486,7 +607,7 @@ const Scriptures = () => {
 
       {/* Footer hint */}
       <div className="mt-12 text-center text-gray-400 text-sm border-t border-gray-200 pt-8 pb-4">
-        <p>💡 Type <code className="bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded text-xs font-mono">@BG 2.47</code> or <code className="bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded text-xs font-mono">@SB 1.2.3</code> in any question or answer to auto-attach the verse.</p>
+        <p>💡 Type <code className="bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded text-xs font-mono">@BG 2.47</code>, <code className="bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded text-xs font-mono">@SB 1.2.3</code>, or <code className="bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded text-xs font-mono">@CC adi 1.1</code> in any question or answer to auto-attach the verse.</p>
       </div>
     </div>
   );

@@ -40,6 +40,7 @@ const Navbar = () => {
             {link('/tags', 'Tags')}
             {link('/gurus', 'Gurus')}
             {link('/scriptures', 'Scriptures')}
+            {link('/debates', 'Debate')}
             {link('/users', 'Users')}
             {link('/chat', 'AI Chat', <FiMessageSquare />)}
             {link('/bounties', 'Bounties')}
@@ -92,6 +93,7 @@ const Navbar = () => {
             {link('/tags', 'Tags')}
             {link('/gurus', 'Gurus')}
             {link('/scriptures', 'Scriptures')}
+            {link('/debates', 'Debate')}
             {link('/users', 'Users')}
             {link('/chat', 'AI Chat', <FiMessageSquare />)}
             {link('/bounties', 'Bounties')}

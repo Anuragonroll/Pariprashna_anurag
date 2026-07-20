@@ -85,6 +85,18 @@ router.post('/verify/:answerId', guruAuth, async (req, res) => {
     answer.verifiedBy = req.user._id;
     answer.verifiedAt = new Date();
     answer.verificationNote = note;
+
+    // When a guru verifies an AI-generated answer, strip all AI traces:
+    // remove disclaimer from body, clear AI flags, so only "Guru Verified" remains
+    if (answer.isAIGenerated) {
+      // Strip [AI_DISCLAIMER]...[/AI_DISCLAIMER] markers from body
+      const body = answer.body || '';
+      const disclaimerRegex = /\[AI_DISCLAIMER\][\s\S]*?\[\/AI_DISCLAIMER\]/g;
+      answer.body = body.replace(disclaimerRegex, '').replace(/\n{3,}/g, '\n\n').trim();
+      answer.isAIGenerated = false;
+      answer.aiModel = undefined;
+    }
+
     await answer.save();
 
     // Add reputation to answer author

@@ -320,7 +320,7 @@ const QuestionDetail = () => {
               <div>
                 Type <code className="bg-white px-1 rounded">@BG 7.8</code> to attach <em>Bhagavad Gita 7.8</em>,
                 or <code className="bg-white px-1 rounded">@SB 1.2.3</code> for <em>Srimad Bhagavatam 1.2.3</em>.
-                Also supported: <code className="bg-white px-1 rounded">@CC</code>, <code className="bg-white px-1 rounded">@ISO</code>, <code className="bg-white px-1 rounded">@NOI</code>.
+                Also supported: <code className="bg-white px-1 rounded">@CC adi 1.1</code>, <code className="bg-white px-1 rounded">@ISO 1</code>, <code className="bg-white px-1 rounded">@NOI 1</code>.
                 The shloka, transliteration, translation, and vedabase.io link are auto-attached.
               </div>
             </div>

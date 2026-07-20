@@ -110,7 +110,7 @@ const BADGE_CATALOG = {
   ADMIN: {
     name: 'Administrator',
     type: 'special',
-    icon: '🛡️',
+    icon: '🧑‍💻',
     description: 'Site administrator',
     color: 'bg-slate-100 text-slate-800 border-slate-300',
     check: async (user) => user.role === 'admin'

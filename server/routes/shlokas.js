@@ -21,6 +21,19 @@ function normalizeBookKey(raw) {
 
 function parsePartialRef(text) {
   if (!text) return null;
+
+  // Check for CC part-name pattern first: "CC adi 1.1", "CC madhya 2", "CC antya 1.2"
+  const ccWordMatch = text.match(/^([A-Za-z]+)[\s]+(adi|madhya|antya)(?:[\s]+(\d+)(?:\.(\d+))?)?$/i);
+  if (ccWordMatch) {
+    const bookKey = normalizeBookKey(ccWordMatch[1]);
+    const meta = BOOK_ALIASES[bookKey];
+    if (!meta || meta.book !== 'cc') return null;
+    const out = { book: 'cc', raw: text, alias: ccWordMatch[1].toUpperCase(), part: ccWordMatch[2].toLowerCase() };
+    if (ccWordMatch[3] != null) out.chapter = parseInt(ccWordMatch[3], 10);
+    if (ccWordMatch[4] != null) out.verse = ccWordMatch[4];
+    return out;
+  }
+
   const m = text.match(/^([A-Za-z]+)[\s]+([^\s]+)$/);
   if (!m) return null;
   const bookKey = normalizeBookKey(m[1]);
@@ -34,13 +47,19 @@ function parsePartialRef(text) {
     if (parts.length >= 2) out.chapter = parseInt(parts[1], 10);
     if (parts.length >= 3) out.verse = parts[2];
   } else if (meta.book === 'cc') {
-    if (parts.length >= 1) out.part = parts[0];
+    if (parts.length >= 1) {
+      const rawPart = parts[0];
+      const partMap = { '1': 'adi', '2': 'madhya', '3': 'antya' };
+      out.part = partMap[rawPart.toLowerCase()] || rawPart.toLowerCase();
+    }
     if (parts.length >= 2) out.chapter = parseInt(parts[1], 10);
     if (parts.length >= 3) out.verse = parts[2];
   } else if (meta.book === 'iso') {
     if (parts.length >= 1) out.mantra = parseInt(parts[0], 10);
   } else if (meta.book === 'noi') {
     if (parts.length >= 1) out.verse = parseInt(parts[0], 10);
+  } else if (meta.book === 'nod') {
+    if (parts.length >= 1) out.chapter = parseInt(parts[0], 10);
   } else {
     if (parts.length >= 1) out.chapter = parseInt(parts[0], 10);
     if (parts.length >= 2) out.verse = parts[1];
@@ -53,9 +72,10 @@ function shapeVerse(v, alias) {
   let label;
   if (v.book === 'bg') label = `Bhagavad Gita ${v.chapter}.${v.verse}`;
   else if (v.book === 'sb') label = `Srimad Bhagavatam ${v.canto}.${v.chapter}.${v.verse}`;
-  else if (v.book === 'cc') label = `Caitanya-caritamrta ${v.part || ''} ${v.chapter}.${v.verse}`.trim();
+  else if (v.book === 'cc') label = `Caitanya-caritamrta ${v.part ? v.part.charAt(0).toUpperCase() + v.part.slice(1) : ''} ${v.chapter}.${v.verse}`.trim();
   else if (v.book === 'iso') label = `Sri Isopanishad Mantra ${v.mantra || v.verse}`;
   else if (v.book === 'noi') label = `Nectar of Instruction ${v.verse}`;
+  else if (v.book === 'nod') label = `Nectar of Devotion Chapter ${v.chapter}`;
   else label = v.pageTitle || v.url || 'Verse';
   return {
     book: v.book,
@@ -100,6 +120,8 @@ router.get('/lookup', async (req, res) => {
         const n = parseInt(mantra, 10);
         query.$or = [{ verse: String(mantra) }, { mantra: n }];
       }
+    } else if (book === 'nod') {
+      if (chapter) query.chapter = parseInt(chapter, 10);
     } else {
       if (chapter) query.chapter = parseInt(chapter, 10);
       if (verse != null && verse !== '') {

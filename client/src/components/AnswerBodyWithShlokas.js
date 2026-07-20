@@ -6,8 +6,8 @@ import ShlokaTag from './ShlokaTag';
 
 const wrapStyle = { overflowWrap: 'anywhere', wordBreak: 'break-word', whiteSpace: 'pre-wrap', maxWidth: '100%' };
 
-// Regex matching @BG 3.4, @SB 1.2.3, @CC adi 1.1, etc.
-const SHLOKA_REF_REGEX = /@([A-Za-z]{1,20})[\s.]+(\d+)[\s.]+(\d+)(?:[\s.]+(\d+))?/g;
+// Regex matching @BG 3.4, @SB 1.2.3, @CC adi 1.1, @nod 1, @noi 1, @iso 1, etc.
+const SHLOKA_REF_REGEX = /@([A-Za-z]{1,20})[\s.]+([A-Za-z0-9]+)(?:[\s.]+(\d+)(?:[\s.]+(\d+))?)?/g;
 
 /**
  * Split content text into segments: text parts and shloka reference parts.

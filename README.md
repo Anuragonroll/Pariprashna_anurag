@@ -38,7 +38,7 @@ Built with the MERN stack, featuring guru/scholar verification, AI-powered answe
 
 ## Tech Stack
 
-- **Frontend:** React.js, Tailwind CSS, react-markdown, prism syntax highlighter
+- **Frontend:** React.js, Tailwind CSS, react-markdown
 - **Backend:** Node.js, Express.js, JWT, Passport.js
 - **Database:** MongoDB (main DB + vedabase.io verses DB for RAG)
 - **Auth:** Email/password, Google OAuth, GitHub OAuth
@@ -149,6 +149,4 @@ REACT_APP_API_URL=http://localhost:5001/api
 - `POST /api/ai/chat` - Chat with AI
 - `GET /api/ai/history/:sessionId` - Get chat history
 
-## License
 
-MIT

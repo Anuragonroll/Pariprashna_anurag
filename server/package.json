@@ -1,7 +1,7 @@
 {
   "name": "pariprashna-server",
   "version": "1.0.0",
-  "description": "Backend for Hindu Q&A platform",
+  "description": "Backend for pariprashna platform",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

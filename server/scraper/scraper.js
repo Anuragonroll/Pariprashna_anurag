@@ -89,6 +89,14 @@ const BOOKS = {
     verses: 11,
     urlFn: (verse) => `${CONFIG.BASE_URL}/noi/${verse}/`,
   },
+
+  nod: {
+    name: "The Nectar of Devotion",
+    short: "NOD",
+    // 51 chapters (prose-based book, each chapter is one page)
+    chapters: Array.from({ length: 51 }, (_, i) => i + 1),
+    urlFn: (chapter) => `${CONFIG.BASE_URL}/nod/${chapter}/`,
+  },
 };
 
 // ─── HTTP HELPER ──────────────────────────────────────────────────────────────
@@ -172,6 +180,18 @@ function parseVersePage(html, url) {
     // fallback: whole purport block
     const rawPurport = $(".r-purport, .purport, [class*='purport']").first().text().trim();
     if (rawPurport) doc.purport = rawPurport;
+  }
+
+  // ── Prose chapter fallback (for books like Nectar of Devotion)
+  // If no Sanskrit/translation/purport was found, grab the main article content
+  if (!doc.sanskrit && !doc.iast && !doc.translation && !doc.purport) {
+    // Try to get the main content from prose chapter pages
+    const articleContent = $(".r-article, article, main, .entry-content, .post-content")
+      .first().text().trim();
+    if (articleContent) {
+      // Remove the chapter title from the content (already in pageTitle)
+      doc.translation = articleContent;
+    }
   }
 
   // ── Audio URL (if present)
@@ -311,6 +331,15 @@ async function buildNOIUrls() {
   return urls;
 }
 
+async function buildNODUrls() {
+  console.log("\n📖 Building Nectar of Devotion URL list...");
+  const urls = [];
+  for (const chapter of BOOKS.nod.chapters) {
+    urls.push({ book: "nod", chapter, verse: String(chapter), url: BOOKS.nod.urlFn(chapter) });
+  }
+  return urls;
+}
+
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -391,6 +420,7 @@ async function main() {
     { key: 'cc',  fn: buildCCUrls,  label: 'Caitanya-caritamrta' },
     { key: 'iso', fn: buildISOUrls, label: 'Isopanishad' },
     { key: 'noi', fn: buildNOIUrls, label: 'Nectar of Instruction' },
+    { key: 'nod', fn: buildNODUrls, label: 'Nectar of Devotion' },
   ];
 
   for (const s of scrapers) {
