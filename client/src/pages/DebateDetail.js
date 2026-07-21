@@ -8,6 +8,7 @@ import {
   FiPlus, FiCheck, FiX, FiAward, FiLock, FiInfo
 } from 'react-icons/fi';
 import ShlokaAutocomplete from '../components/ShlokaAutocomplete';
+import GuruAutocomplete from '../components/GuruAutocomplete';
 import AnswerBodyWithShlokas from '../components/AnswerBodyWithShlokas';
 
 const STATUS_MAP = {
@@ -240,7 +241,7 @@ const DebateDetail = () => {
   const [newPoint, setNewPoint] = useState({ side: '', title: '', content: '' });
   const [addingPoint, setAddingPoint] = useState(false);
   const [showJudgeModal, setShowJudgeModal] = useState(false);
-  const [judgeIds, setJudgeIds] = useState([]);
+  const [judges, setJudges] = useState([]); // [{ _id, name, avatar, email }]
   const [assigningJudges, setAssigningJudges] = useState(false);
   const [showWinnerModal, setShowWinnerModal] = useState(false);
   const [winner, setWinner] = useState(null);
@@ -270,9 +271,11 @@ const DebateDetail = () => {
 
   // ── Computed helpers ───────────────────────────────────────────────────────
   const currentUserSide = debate
-    ? debate.governmentParticipants?.some(p => (p._id || p) === user?._id)
+    ? (Array.isArray(debate.governmentParticipants) ? debate.governmentParticipants : [])
+        .some(p => String(p._id || p) === String(user?._id))
       ? 'government'
-      : debate.oppositionParticipants?.some(p => (p._id || p) === user?._id)
+      : (Array.isArray(debate.oppositionParticipants) ? debate.oppositionParticipants : [])
+          .some(p => String(p._id || p) === String(user?._id))
         ? 'opposition'
         : null
     : null;
@@ -331,6 +334,7 @@ const DebateDetail = () => {
 
   // ── Assign judges (Admin) ──────────────────────────────────────────────────
   const handleAssignJudges = async () => {
+    const judgeIds = judges.map(j => j._id);
     if (judgeIds.length === 0) return;
     setAssigningJudges(true);
     try {
@@ -720,19 +724,41 @@ const DebateDetail = () => {
       {showJudgeModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl p-6 max-w-md w-full">
-            <h3 className="font-semibold text-gray-800 mb-3">Assign Judges</h3>
-            <p className="text-sm text-gray-500 mb-4">Enter Guru IDs separated by commas to assign as judges.</p>
-            <textarea
-              value={judgeIds.join(',')}
-              onChange={(e) => setJudgeIds(e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
-              placeholder="User IDs (comma-separated)"
-              rows={3}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+            <div className="flex items-center gap-2 mb-4">
+              <FiShield className="text-purple-600" size={20} />
+              <h3 className="text-lg font-semibold text-gray-800">Assign Judges</h3>
+            </div>
+            <p className="text-sm text-gray-500 mb-4">
+              Search and select Gurus to assign as impartial judges for this debate.
+              Judges must not be current participants or the debate creator.
+            </p>
+            <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 mb-4">
+              <div className="flex items-start gap-2">
+                <FiInfo size={16} className="text-purple-600 mt-0.5 flex-shrink-0" />
+                <p className="text-xs text-purple-800">
+                  Start typing a guru's name (e.g. <strong>"prab"</strong> for Prabhupada) and select from the dropdown.
+                  The debate will move to the <strong>Judging</strong> phase after assigning.
+                </p>
+              </div>
+            </div>
+            <GuruAutocomplete
+              value={judges}
+              onChange={setJudges}
             />
-            <div className="flex justify-end gap-2 mt-4">
-              <button onClick={() => setShowJudgeModal(false)} className="text-sm text-gray-500 px-4 py-2">Cancel</button>
-              <button onClick={handleAssignJudges} disabled={assigningJudges || judgeIds.length === 0} className="text-sm bg-purple-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-purple-700 disabled:opacity-50">
-                {assigningJudges ? 'Assigning...' : 'Assign Judges'}
+            <div className="flex justify-end gap-2 mt-5 pt-3 border-t border-gray-100">
+              <button
+                onClick={() => { setShowJudgeModal(false); setJudges([]); }}
+                className="text-sm text-gray-500 px-4 py-2 hover:text-gray-700 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAssignJudges}
+                disabled={assigningJudges || judges.length === 0}
+                className="inline-flex items-center gap-1.5 text-sm bg-purple-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-purple-700 disabled:opacity-50 transition-colors"
+              >
+                <FiShield size={14} />
+                {assigningJudges ? 'Assigning...' : `Assign ${judges.length} Judge${judges.length !== 1 ? 's' : ''}`}
               </button>
             </div>
           </div>

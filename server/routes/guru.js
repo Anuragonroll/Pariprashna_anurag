@@ -188,12 +188,27 @@ router.get('/verified', guruAuth, async (req, res) => {
   }
 });
 
-// Get all gurus
+// Get all gurus (with optional search query)
 router.get('/list', async (req, res) => {
   try {
-    const gurus = await User.find({ role: { $in: ['guru', 'acharya'] } })
-      .select('name avatar reputation badges role')
-      .sort({ reputation: -1 });
+    const { q } = req.query;
+    const query = { role: { $in: ['guru', 'acharya'] } };
+
+    // If search query provided, filter by name or email
+    if (q && q.trim()) {
+      const search = q.trim();
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    // Only expose email when searching (privacy)
+    const selectFields = q && q.trim() ? 'name avatar email reputation badges role' : 'name avatar reputation badges role';
+    const gurus = await User.find(query)
+      .select(selectFields)
+      .sort({ reputation: -1 })
+      .limit(q ? 20 : 200);
 
     res.json(gurus);
   } catch (error) {

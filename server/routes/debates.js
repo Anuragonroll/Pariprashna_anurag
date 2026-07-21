@@ -37,9 +37,11 @@ async function notifyAllGurus(type, message, debateId) {
 // ─── Helper: Check if user is on a debate side ───────────────────────────────
 function isOnSide(debate, userId) {
   const uid = userId.toString();
+  const gov = Array.isArray(debate.governmentParticipants) ? debate.governmentParticipants : [];
+  const opp = Array.isArray(debate.oppositionParticipants) ? debate.oppositionParticipants : [];
   return {
-    isGovernment: debate.governmentParticipants.some(p => p.toString() === uid),
-    isOpposition: debate.oppositionParticipants.some(p => p.toString() === uid)
+    isGovernment: gov.some(p => (p && p.toString ? p.toString() : p) === uid),
+    isOpposition: opp.some(p => (p && p.toString ? p.toString() : p) === uid)
   };
 }
 
@@ -259,9 +261,9 @@ router.post('/:id/join', guruAuth, async (req, res) => {
       return res.status(400).json({ message: 'You have already joined this debate' });
     }
 
-    // Creator cannot participate as per spec (Admin cannot, but creator is a Guru)
-    // Actually spec says: Admin cannot participate. Guru who created can participate
-    // Only restriction: Admin cannot participate. Gurus can.
+    // Ensure participant arrays exist
+    if (!Array.isArray(debate.governmentParticipants)) debate.governmentParticipants = [];
+    if (!Array.isArray(debate.oppositionParticipants)) debate.oppositionParticipants = [];
 
     if (side === 'government') {
       debate.governmentParticipants.push(userId);
@@ -281,13 +283,18 @@ router.post('/:id/join', guruAuth, async (req, res) => {
     const notifyMsg = `${req.user.name} joined the ${side} side in "${debate.title}"`;
 
     // Notify all participants on the opposite side and the creator
+    const govParticipants = Array.isArray(debate.governmentParticipants) ? debate.governmentParticipants : [];
+    const oppParticipants = Array.isArray(debate.oppositionParticipants) ? debate.oppositionParticipants : [];
+    const creatorId = debate.createdBy ? debate.createdBy : null;
+
     const allParticipants = [
-      ...debate.governmentParticipants,
-      ...debate.oppositionParticipants,
-      debate.createdBy
+      ...govParticipants,
+      ...oppParticipants,
     ];
-    const uniqueParticipants = [...new Set(allParticipants.map(p => p.toString()))]
-      .filter(pid => pid !== userId.toString());
+    if (creatorId) allParticipants.push(creatorId);
+
+    const uniqueParticipants = [...new Set(allParticipants.map(p => (p && p.toString ? p.toString() : String(p))))]
+      .filter(pid => pid && pid !== userId.toString());
 
     for (const pid of uniqueParticipants) {
       await notify(pid, notifyType, notifyMsg, debate._id);
@@ -296,6 +303,7 @@ router.post('/:id/join', guruAuth, async (req, res) => {
     res.json({ message: `Joined ${side} side`, debate });
   } catch (error) {
     console.error('Error joining debate:', error);
+    console.error('Stack:', error.stack);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -550,13 +558,21 @@ router.post('/:id/judges', adminAuth, async (req, res) => {
     }
 
     const User = require('../models/User');
+    const mongoose = require('mongoose');
 
     // Verify each judge is a Guru and not participating
     const validJudges = [];
     for (const jId of judgeIds) {
-      const user = await User.findById(jId);
+      // Support both ObjectId and email lookup
+      let user;
+      if (mongoose.Types.ObjectId.isValid(jId)) {
+        user = await User.findById(jId);
+      } else {
+        // Try looking up by email (lowercase)
+        user = await User.findOne({ email: jId.toLowerCase() });
+      }
       if (!user) {
-        return res.status(400).json({ message: `User ${jId} not found` });
+        return res.status(400).json({ message: `User not found with that ID or email` });
       }
       if (!['guru', 'acharya'].includes(user.role)) {
         return res.status(400).json({ message: `${user.name} is not a Guru` });

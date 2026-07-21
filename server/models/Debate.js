@@ -9,7 +9,7 @@ const debateSchema = new mongoose.Schema({
   },
   motion: {
     type: String,
-    required: true,
+    required: false, // App-level validation is done in the create route
     trim: true,
     maxlength: 500
   },
